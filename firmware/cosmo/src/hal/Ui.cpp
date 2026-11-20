@@ -1119,6 +1119,8 @@ void Ui::drawInfo(Adafruit_GFX &g, int16_t w, int16_t h) {
   row(F("UPTIME"), line);
   if (status_.batteryPct >= 0) {
     snprintf(line, sizeof(line), "%d%%", status_.batteryPct);
+  } else if (status_.idleA0 >= 0) {
+    snprintf(line, sizeof(line), "A0 %d", status_.idleA0);
   } else {
     snprintf(line, sizeof(line), "--");
   }

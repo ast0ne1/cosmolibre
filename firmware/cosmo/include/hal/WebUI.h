@@ -37,6 +37,12 @@ class WebUI {
   void setEnabled(bool on);
   bool enabled() const { return enabled_; }
 
+  /** Idle A0 now and its lowest since boot, for /api/status (-1 = none). */
+  void setIdleA0(int now, int min) {
+    idleA0_ = now;
+    idleA0Min_ = min;
+  }
+
   /** Draws exactly what the panel shows (menus included) for /api/face.bmp. */
   void setScreenRenderer(BmpDrawFn fn, void *ctx) {
     screenFn_ = fn;
@@ -45,6 +51,8 @@ class WebUI {
 
  private:
   bool activity_ = false;
+  int idleA0_ = -1;
+  int idleA0Min_ = -1;
   void ensureStarted();
   /** POSTs must carry X-Cosmo (blocks cross-site form posts). */
   bool requireWrite();

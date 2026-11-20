@@ -120,6 +120,22 @@ in the header, a dot cursor, line icons, letter‑spaced capitals:
 - While the web UI is open in a browser, the clock stays connected.
 - *Mode › Always* keeps the old always-connected behaviour.
 
+## Low battery
+
+- When the battery runs low, a full-screen card shows the *cosmolibre*
+  wordmark, a battery icon and **RUNNING LOW / PLEASE CHARGE**. Wi‑Fi switches off and the panel isn't refreshed again,
+  so that card is what's left on the screen if the battery gives out. Alarms
+  and the clock face stop while it's up; an alarm that's already ringing gets
+  to finish first.
+- Charging brings the reading back up, and the clock restarts by itself.
+- **Hold any pad** on the card to ignore the warning and go back to the clock.
+  It stays ignored until the battery is charged again or the clock loses
+  power.
+- Switching on with a flat battery shows the card straight away, without the
+  splash screen or a Wi‑Fi join.
+- Experimental: "low" is a first guess at the battery reading (see the README's
+  *Not there yet*). *Menu › Info* shows the raw reading as `A0 …`.
+
 ## Web UI on / off
 
 - **On by default.** The setting survives restarts and firmware updates.

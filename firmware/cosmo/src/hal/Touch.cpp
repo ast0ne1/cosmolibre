@@ -31,10 +31,10 @@ TouchPad Touch::classify(int minA0, bool sawGpio2) const {
   if (minA0 >= kLeftA0Min && minA0 <= kLeftA0Max) {
     return TouchPad::Left;
   }
-  if (sawGpio2 && minA0 >= kIdleA0 - 40) {
+  if (sawGpio2 && minA0 >= idleRef() - 40) {
     return TouchPad::Right;
   }
-  if (sawGpio2 && minA0 < kIdleA0 - 40) {
+  if (sawGpio2 && minA0 < idleRef() - 40) {
     return TouchPad::Left;
   }
   if (sawGpio2) {
@@ -60,8 +60,14 @@ void Touch::update() {
   }
   const bool g2Low = (gpio2Stable_ == 0);
 
-  const bool a0Active = (a0 < kIdleA0 - 50);
+  const bool a0Active = (a0 < idleRef() - 50);
   const bool digActive = g2Low;
+
+  // Idle level: only samples with no press under way, so presses don't drag
+  // it down. idleRef() follows it, so a slowly falling level stays "idle".
+  if (!active_ && !a0Active && !digActive && gpio2Raw_) {
+    addIdleSample(a0);
+  }
 
   if (!active_ && (a0Active || digActive)) {
     active_ = true;
@@ -109,6 +115,43 @@ void Touch::update() {
   } else {
     quietSince_ = 0;
   }
+}
+
+/** Running average over ~0.6 s (1/64 per 10 ms sample), plus its low. */
+void Touch::addIdleSample(int a0) {
+  if (idleA0x64_ < 0) {
+    idleA0x64_ = (int32_t)a0 * 64;
+  } else {
+    idleA0x64_ += a0 - (idleA0x64_ + 32) / 64;
+  }
+  const int v = idleA0();
+  if (idleA0Min_ < 0 || v < idleA0Min_) {
+    idleA0Min_ = v;
+  }
+}
+
+int Touch::readIdleNow() {
+  int32_t sum = 0;
+  int n = 0;
+  for (int i = 0; i < 16; i++) {
+    const int a0 = analogRead(A0);
+    // Above the left pad's band with GPIO2 high: no pad touched, whatever
+    // the battery is doing.
+    if (digitalRead(kGpio2) && a0 > kLeftA0Max) {
+      sum += a0;
+      n++;
+    }
+    delay(kSampleMs);
+  }
+  if (n < 12) {
+    return -1;
+  }
+  const int v = (int)((sum + n / 2) / n);
+  idleA0x64_ = (int32_t)v * 64;
+  if (idleA0Min_ < 0 || v < idleA0Min_) {
+    idleA0Min_ = v;
+  }
+  return v;
 }
 
 bool Touch::poll(TouchSample &out) {

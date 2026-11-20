@@ -471,6 +471,8 @@ function renderStatus() {
   const wx = s.weather && s.weather.valid ? `${s.weather.tempNow}°C ${s.weather.label.toLowerCase()} · cloud ${s.weather.cloud}% · humidity ${s.weather.humidity}%` : "—";
   const rows = [["Time", s.synced ? s.time : "not synced"], ["Date", s.date || "—"], ["Timezone", s.tz], ["Location", s.location || "—"], ["Weather", wx],
     ["IP", s.ip || "—"], ["Wi‑Fi", s.ssid ? `${s.ssid} (${s.rssi} dBm)` : "—"], ["Network", s.state], ["Uptime", fmtUptime(s.uptime)], ["Free heap", s.heap + " B"], ["Firmware", s.fw]];
+  // Battery test: A0 with no pad touched (1024 = pinned at the top), and its low since boot.
+  if (s.idleA0 !== undefined) rows.splice(rows.length - 1, 0, ["Battery (A0)", s.idleA0 < 0 ? "—" : `${s.idleA0} · lowest ${s.idleA0Min}`]);
   const dl = $("#statusList"); dl.textContent = "";
   rows.forEach(([k, v]) => dl.append(el("dt", "", k), el("dd", "", v)));
 }

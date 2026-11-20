@@ -14,7 +14,7 @@
 /** Degree sign slot in the generated Cosmo* fonts (see scripts/make_fonts.py). */
 #define FACE_DEG "\x7F"
 
-enum class CardIcon : uint8_t { None, Wifi, Cross };
+enum class CardIcon : uint8_t { None, Wifi, Cross, BatteryLow };
 
 /**
  * Full-screen message card in the original's layout: TITLE, icon, HEADING,
@@ -51,6 +51,8 @@ class Face {
   void drawFull(Adafruit_GFX &gfx, int16_t w, int16_t h, const FaceInput &in);
   /** Full-screen message card (Wi‑Fi setup, Wi‑Fi failed). */
   void drawCard(Adafruit_GFX &gfx, int16_t w, int16_t h, const Card &card);
+  /** "Please charge" card: left on the panel when the battery gives out. */
+  void drawBatteryLow(Adafruit_GFX &gfx, int16_t w, int16_t h);
   /** Boot screen while Wi‑Fi joins. */
   void drawSplash(Adafruit_GFX &gfx, int16_t w, int16_t h, const char *status);
   /** Redraw one slot at its full-draw position (for a partial refresh). */

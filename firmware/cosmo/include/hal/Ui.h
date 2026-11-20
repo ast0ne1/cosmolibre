@@ -60,6 +60,7 @@ struct UiStatus {
   bool radioOff;    // power saver has Wi-Fi asleep (normal, not a fault)
   bool connecting;  // joining right now
   int8_t batteryPct;  // -1 = unknown
+  int16_t idleA0;     // raw A0 with no pad touched (battery test); -1 = none
   uint32_t uptimeS;
 };
 

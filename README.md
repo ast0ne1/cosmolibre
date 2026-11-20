@@ -155,7 +155,13 @@ relying on it, and please open an issue if you spot something wrong.
   known yet (probably D1/D2), and the SGP40 doesn't measure temperature, so
   where room temperature came from is still open.
   **Help wanted** — see [issue 10](https://github.com/ast0ne1/cosmolibre/issues/10).
-- **Battery level** — the measuring circuit isn't understood yet.
+- **Battery level** — being tested. The touch pads' A0 input reads 1024 when
+  nothing is touched, and that's probably the cell voltage, pinned at the top
+  while the cell is well charged. *Menu › Info* and the web UI's Status page
+  show it. When it drops to 1000 for a minute, the clock shows a *please
+  charge* card and stops refreshing, so the card is what's left on screen if
+  the battery dies. That threshold is a guess until a full drain has been
+  logged.
 - **Original alarm chimes** — alarms play a beep pattern for now.
 - **Firmware updates from the web UI** (upload a new version over Wi‑Fi) —
   updating needs a USB cable for now.
@@ -173,7 +179,7 @@ What's been confirmed on a real unit:
 | Touch | 3 pads on top, read through A0 (left ≈ 190, middle ≈ 15) plus GPIO2 |
 | Speaker | MAX98357A on the ESP8266's I²S pins: BCLK 15 · LRC 2 · DIN 3 |
 | Air quality | GY‑SGP40 breakout (Sensirion SGP40, I²C 0x59) on the carrier board, an optional add‑on — SDA/SCL pins not confirmed yet: no reply on GPIO 0/2/12, so probably D1/D2, shared with the display ([issue 10](https://github.com/ast0ne1/cosmolibre/issues/10)) |
-| Power | Li‑ion cell with a power switch; HW‑373 (TP4056) charger, charge‑only — the clock always runs from the cell, even on USB |
+| Power | Li‑ion cell (capacity not known yet) on an HW‑373 v1.2.1 charger board: TP4056 charger, DW01A‑style protection and dual MOSFET. The cell is on B+/B−; the clock runs from OUT+/OUT−, with the power switch in OUT−, so the over‑discharge cut‑off protects the cell. No load sharing — the clock always runs from the cell, even on USB. One full charge lasted about 4½ days on firmware 0.2.1 |
 
 The amplifier shares GPIO15 with the display's chip select, GPIO2 with the
 touch pads and GPIO3 with serial RX, so the firmware never plays sound while

@@ -25,6 +25,20 @@ class Touch {
 
   static const char *padName(TouchPad p);
 
+  /**
+   * A0 while no pad is touched, smoothed; -1 until the first reading. It sits
+   * at 1024 on a charged cell. If it is the cell voltage (a guess, see README
+   * › Not there yet), it falls as the battery runs down.
+   */
+  int idleA0() const { return idleA0x64_ < 0 ? -1 : (idleA0x64_ + 32) / 64; }
+  /** Lowest idleA0() seen since boot; -1 until the first reading. */
+  int idleA0Min() const { return idleA0Min_; }
+  /**
+   * Blocking: read the idle level now (~0.2 s), for start-up before the
+   * first screen. Also seeds idleA0(). -1 if a pad seemed to be held.
+   */
+  int readIdleNow();
+
  private:
   static constexpr uint8_t kGpio2 = 2;
   static constexpr int kIdleA0 = 980;
@@ -39,6 +53,15 @@ class Touch {
   static constexpr uint32_t kSampleMs = 10;
 
   TouchPad classify(int minA0, bool sawGpio2) const;
+  /**
+   * "Nothing touched" level the thresholds hang off: kIdleA0, or the measured
+   * idle level once it's lower (a falling battery must not look like a press).
+   */
+  int idleRef() const {
+    const int i = idleA0();
+    return (i >= 0 && i < kIdleA0) ? i : kIdleA0;
+  }
+  void addIdleSample(int a0);
 
   bool active_ = false;
   bool holdSent_ = false;
@@ -50,6 +73,8 @@ class Touch {
   uint32_t lastSampleMs_ = 0;
   uint8_t gpio2Stable_ = 1;
   uint8_t gpio2Raw_ = 1;
+  int32_t idleA0x64_ = -1;  // running average ×64
+  int idleA0Min_ = -1;
 
   bool hasEvent_ = false;
   TouchSample event_{};

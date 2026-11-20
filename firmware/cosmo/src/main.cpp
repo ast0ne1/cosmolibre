@@ -192,6 +192,108 @@ static void paintWifiSetupCard() {
   ESP.wdtEnable(8000);
 }
 
+// ---- battery ----
+// The idle A0 level (no pad touched) is probably the cell voltage: pinned at
+// 1024 while the cell is well charged, falling as it runs down. These levels
+// are first guesses until a full drain has been logged (README › Not there
+// yet). Low: the "please charge" card goes up, Wi‑Fi goes off and the panel
+// is never refreshed again, so that card is what's left showing when the
+// battery gives out. Holding a pad on the card ignores it until the battery
+// is charged again (or power is lost); a charged battery restarts the clock.
+static constexpr int kBattLowA0 = 1000;
+static constexpr int kBattOkA0 = 1015;
+static constexpr uint32_t kBattHoldMs = 60UL * 1000UL;  // a dip must last this long
+// RTC user memory survives ESP.restart() but not a power loss. Blocks 0-31
+// belong to OTA (eboot), so stay well clear.
+static constexpr uint32_t kBattRtcBlock = 64;
+static constexpr uint32_t kBattIgnoreMagic = 0x42415449;  // "BATI"
+
+static bool g_battLow = false;
+static bool g_battIgnore = false;
+static uint32_t g_battSinceMs = 0;  // when the level crossed; 0 = it hasn't
+
+static bool battIgnoreFlag() {
+  uint32_t v = 0;
+  ESP.rtcUserMemoryRead(kBattRtcBlock, &v, sizeof(v));
+  return v == kBattIgnoreMagic;
+}
+
+static void setBattIgnoreFlag(bool on) {
+  uint32_t v = on ? kBattIgnoreMagic : 0;
+  ESP.rtcUserMemoryWrite(kBattRtcBlock, &v, sizeof(v));
+}
+
+/** True once `cond` has held for kBattHoldMs (g_battSinceMs tracks it). */
+static bool battHeld(bool cond) {
+  if (!cond) {
+    g_battSinceMs = 0;
+    return false;
+  }
+  if (!g_battSinceMs) {
+    g_battSinceMs = millis() | 1;
+  }
+  return millis() - g_battSinceMs >= kBattHoldMs;
+}
+
+static void enterBatteryLow() {
+  g_battLow = true;
+  g_battSinceMs = 0;
+  Serial.printf("battery low (idle A0 %d): card up, Wi-Fi off\n", g_touch.idleA0());
+  Serial.flush();
+  g_web.stop();
+  WiFi.mode(WIFI_OFF);
+  WiFi.forceSleepBegin();
+  delay(1);
+  ESP.wdtDisable();
+  display.setFullWindow();
+  display.firstPage();
+  do {
+    g_face.drawBatteryLow(display, display.width(), display.height());
+    yield();
+  } while (display.nextPage());
+  ESP.wdtEnable(8000);
+  display.hibernate();  // the panel keeps the card with no power at all
+}
+
+/** Normal running, once a second: drop into the card if the level stays low. */
+static void checkBattery() {
+  const int a0 = g_touch.idleA0();
+  if (g_battIgnore) {
+    if (a0 >= kBattOkA0) {  // charged again: warn next time
+      g_battIgnore = false;
+      setBattIgnoreFlag(false);
+    }
+    return;
+  }
+  if (g_ui.ringing()) {
+    g_battSinceMs = 0;  // let an alarm finish first
+    return;
+  }
+  if (battHeld(a0 >= 0 && a0 <= kBattLowA0)) {
+    enterBatteryLow();
+  }
+}
+
+/** loop() while the card is up: only the pads and the level still count. */
+static void loopBatteryLow() {
+  g_touch.update();
+  TouchSample ev;
+  while (g_touch.poll(ev)) {
+    if (ev.pad != TouchPad::None && ev.event == TouchEvent::Hold) {
+      Serial.println(F("battery warning ignored"));
+      Serial.flush();
+      setBattIgnoreFlag(true);
+      ESP.restart();
+    }
+  }
+  if (battHeld(g_touch.idleA0() >= kBattOkA0)) {
+    Serial.println(F("battery charged: restarting"));
+    Serial.flush();
+    ESP.restart();
+  }
+  delay(5);
+}
+
 static void openPortal() {
   snprintf(g_status, sizeof(g_status), "WiFi setup: CosmoLibre");
   paintWifiSetupCard();
@@ -236,6 +338,8 @@ static void updateUiStatus() {
   st.connecting = g_net.state() == NetState::Waking ||
                   g_net.state() == NetState::Connecting;
   st.batteryPct = -1;  // battery telemetry not found yet
+  st.idleA0 = (int16_t)g_touch.idleA0();
+  g_web.setIdleA0(g_touch.idleA0(), g_touch.idleA0Min());
   st.uptimeS = millis() / 1000;
   g_ui.setStatus(st);
 }
@@ -298,6 +402,16 @@ void setup() {
   display.setRotation(0);
   Serial.printf("EPD %dx%d\n", display.width(), display.height());
 
+  // Flat battery at power-on: the card instead of the splash and a Wi‑Fi join
+  // (the two biggest power spikes).
+  g_battIgnore = battIgnoreFlag();
+  const int bootA0 = g_touch.readIdleNow();
+  Serial.printf("idle A0 %d%s\n", bootA0, g_battIgnore ? " (battery warning ignored)" : "");
+  if (!g_battIgnore && bootA0 >= 0 && bootA0 <= kBattLowA0) {
+    enterBatteryLow();
+    return;
+  }
+
   snprintf(g_status, sizeof(g_status), "joining...");
   paintJoiningSplash();
 
@@ -355,6 +469,10 @@ void setup() {
 }
 
 void loop() {
+  if (g_battLow) {
+    loopBatteryLow();
+    return;
+  }
 #ifndef COSMO_NO_WIFI
   {
     // Power saver timing: wake just after the minute refresh (seconds 2-30),
@@ -461,6 +579,10 @@ void loop() {
   if (sec != g_lastSec) {
     g_lastSec = sec;
     updateUiStatus();
+    checkBattery();
+    if (g_battLow) {
+      return;  // the card is up; nothing else draws from now on
+    }
     g_ui.tick(millis(), now);
     if (now) {
       if (now->tm_hour != g_lastHour) {

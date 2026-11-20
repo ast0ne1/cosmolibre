@@ -241,6 +241,10 @@ void WebUI::handleStatus() {
   jsonNum(o, (uint32_t)(millis() / 1000));
   o += F(",\"heap\":");
   jsonNum(o, ESP.getFreeHeap());
+  o += F(",\"idleA0\":");
+  jsonNum(o, idleA0_);
+  o += F(",\"idleA0Min\":");
+  jsonNum(o, idleA0Min_);
   o += F(",\"ip\":");
   jsonStr(o, net_ ? net_->ip() : "");
   o += F(",\"ssid\":");

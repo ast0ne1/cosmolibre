@@ -334,6 +334,14 @@ void Face::drawCard(Adafruit_GFX &g, int16_t w, int16_t h, const Card &c) {
   } else if (c.icon == CardIcon::Cross) {
     thickLine(g, cx - 14, iy - 14, cx + 14, iy + 14, t, GxEPD_BLACK);
     thickLine(g, cx + 14, iy - 14, cx - 14, iy + 14, t, GxEPD_BLACK);
+  } else if (c.icon == CardIcon::BatteryLow) {
+    // Cell outline (3 px), terminal nub, one short bar of charge left.
+    const int16_t bw = 60, bh = 30, bx = cx - bw / 2 - 3, by = iy - bh / 2;
+    for (int k = 0; k < 3; k++) {
+      g.drawRect(bx + k, by + k, bw - 2 * k, bh - 2 * k, GxEPD_BLACK);
+    }
+    g.fillRect(bx + bw, by + 9, 6, bh - 18, GxEPD_BLACK);
+    g.fillRect(bx + 7, by + 7, 9, bh - 14, GxEPD_BLACK);
   }
 
   if (c.heading) textSpacedCentered(g, MonoS, c.heading, cx, 222, 1);
@@ -350,11 +358,11 @@ void Face::drawCard(Adafruit_GFX &g, int16_t w, int16_t h, const Card &c) {
   }
 }
 
-void Face::drawSplash(Adafruit_GFX &gfx, int16_t w, int16_t h,
-                      const char *status) {
-  gfx.fillScreen(GxEPD_WHITE);
-  // Wordmark as in the menu header: "cosmo" bold, "libre" regular, centred
-  // as one word (ink start of "cosmo" to ink end of "libre").
+/**
+ * Wordmark as in the menu header: "cosmo" bold, "libre" regular, centred on
+ * cx as one word (ink start of "cosmo" to ink end of "libre").
+ */
+static void wordmarkCentered(Adafruit_GFX &gfx, int16_t cx, int16_t baseline) {
   const Ink a = measure(gfx, SerifText, "cosmo");
   const Ink b = measure(gfx, SerifTextLight, "libre");
   // Advance of "cosmo" (where print() leaves the cursor): print it off-screen.
@@ -363,12 +371,27 @@ void Face::drawSplash(Adafruit_GFX &gfx, int16_t w, int16_t h,
   gfx.print("cosmo");
   const int16_t advance = gfx.getCursorX();
   const int16_t total = advance + b.x1 + (int16_t)b.w - a.x1;
-  const int16_t left = w / 2 - total / 2 - a.x1;
   gfx.setTextColor(GxEPD_BLACK);
-  gfx.setCursor(left, h / 2 - 8);
+  gfx.setCursor(cx - total / 2 - a.x1, baseline);
   gfx.print("cosmo");
   gfx.setFont(SerifTextLight);
   gfx.print("libre");
+}
+
+void Face::drawBatteryLow(Adafruit_GFX &gfx, int16_t w, int16_t h) {
+  char hdg[14], l0[16], ft[14];
+  strncpy_P(hdg, PSTR("RUNNING LOW"), sizeof(hdg));
+  strncpy_P(l0, PSTR("PLEASE CHARGE"), sizeof(l0));
+  strncpy_P(ft, PSTR("HOLD: IGNORE"), sizeof(ft));
+  const Card card{nullptr, CardIcon::BatteryLow, hdg, {l0, nullptr, nullptr}, ft, false};
+  drawCard(gfx, w, h, card);
+  wordmarkCentered(gfx, w / 2, 52);  // in place of the title, on the same baseline
+}
+
+void Face::drawSplash(Adafruit_GFX &gfx, int16_t w, int16_t h,
+                      const char *status) {
+  gfx.fillScreen(GxEPD_WHITE);
+  wordmarkCentered(gfx, w / 2, h / 2 - 8);
   textSpacedCentered(gfx, MonoXS, "STARTING", w / 2, h / 2 + 28, 6);
   drawStatus(gfx, w, h, status);
 }

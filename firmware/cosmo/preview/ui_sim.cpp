@@ -212,6 +212,7 @@ int main() {
 #endif
   uiDefaultConfig(g_cfg);
   g_st.batteryPct = -1;
+  g_st.idleA0 = 1024;
 
   char line[512];
   while (fgets(line, sizeof(line), stdin)) {
@@ -242,6 +243,13 @@ int main() {
                             "OPEN 192.168.4.1", false};
             g_face.drawCard(g, 280, 480, card);
           }
+        };
+        g_bmp.clear();
+        renderBmp(280, 480, D::draw, nullptr, sinkString, nullptr);
+        sendBmp();
+      } else if (!strcmp(line, "!battcard")) {
+        struct D {
+          static void draw(Adafruit_GFX &g, void *) { g_face.drawBatteryLow(g, 280, 480); }
         };
         g_bmp.clear();
         renderBmp(280, 480, D::draw, nullptr, sinkString, nullptr);
